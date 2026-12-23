@@ -1,0 +1,31 @@
+"""Validate the repository integration package without installing it anywhere."""
+
+import json
+from pathlib import Path
+from zipfile import ZipFile
+from tempfile import TemporaryDirectory
+
+root = Path(__file__).resolve().parents[1]
+component = root / "custom_components" / "away_control"
+manifest = json.loads((component / "manifest.json").read_text())
+assert manifest["version"] == "0.1.0-beta"
+assert manifest["domain"] == "away_control"
+assert manifest["requirements"] == []
+assert manifest["config_flow"] is True
+hacs = json.loads((root / "hacs.json").read_text())
+assert hacs["homeassistant"] == "2026.12.2"
+for file in ("strings.json", "translations/en.json", "translations/de.json"):
+    data = json.loads((component / file).read_text())
+    assert data["config"]["step"]["user"]["title"]
+with TemporaryDirectory() as tmp:
+    package = Path(tmp) / "away_control-0.1.0-beta.zip"
+    with ZipFile(package, "w") as archive:
+        for path in sorted(component.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                archive.write(path, path.relative_to(root))
+    with ZipFile(package) as archive:
+        assert archive.testzip() is None
+        assert "custom_components/away_control/manifest.json" in archive.namelist()
+        assert "custom_components/away_control/panel.js" in archive.namelist()
+        assert not any(name.endswith((".pyc", ".env")) for name in archive.namelist())
+        print(f"Package structure verified: {len(archive.namelist())} files")

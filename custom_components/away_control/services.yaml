@@ -1,0 +1,13 @@
+set_mode:
+  name: Set profile mode
+  description: Request a profile mode. Vacancy guards still apply.
+  fields:
+    profile:
+      required: true
+      selector:
+        text:
+    mode:
+      required: true
+      selector:
+        select:
+          options: [home, away, auto, vacation, end_vacation]

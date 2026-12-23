@@ -1,11 +1,14 @@
 """Pure presence evaluation, independent of Home Assistant I/O."""
+
 from enum import StrEnum
 from collections.abc import Sequence
+
 
 class Presence(StrEnum):
     HOME = "home"
     AWAY = "away"
     UNKNOWN = "unknown"
+
 
 def evaluate_presence(
     people: Sequence[str | None],
@@ -30,7 +33,11 @@ def evaluate_presence(
     if not people and not sensors:
         return Presence.UNKNOWN
     if people:
-        absent = any(s == "not_home" for s in people) if any_person_away else all(s == "not_home" for s in people)
+        absent = (
+            any(s == "not_home" for s in people)
+            if any_person_away
+            else all(s == "not_home" for s in people)
+        )
         if not absent:
             return Presence.HOME
     return Presence.AWAY

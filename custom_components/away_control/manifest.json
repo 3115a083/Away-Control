@@ -1,0 +1,13 @@
+{
+  "domain": "away_control",
+  "name": "Away Control",
+  "version": "0.1.0-beta",
+  "codeowners": ["@3115a083"],
+  "config_flow": true,
+  "dependencies": ["frontend", "websocket_api", "panel_custom"],
+  "documentation": "https://github.com/3115a083/Away-Control",
+  "issue_tracker": "https://github.com/3115a083/Away-Control/issues",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "requirements": []
+}
