@@ -231,3 +231,39 @@ async def test_calendar_vacation_and_cancel(tmp_path):
     finally:
         await rt.close()
         await hass.async_stop(force=True)
+
+
+@pytest.mark.asyncio
+async def test_planned_vacation_separate_from_presence_and_early_return(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    hass = HomeAssistant(str(tmp_path))
+    hass.config.time_zone = "UTC"
+    hass.states.async_set("person.a", "home")
+    rt = Runtime(hass, "test")
+    now = datetime.now(UTC)
+    period = {
+        "start": (now - timedelta(minutes=1)).isoformat(),
+        "end": (now + timedelta(days=1)).isoformat(),
+        "departure": False,
+        "early_return": True,
+    }
+    try:
+        await rt.configure([config(vacations=[period])], True, 0)
+        assert rt.vacation_status["test"] is True
+        assert rt.modes["test"] == Mode.HOME
+        rt.evaluate(rt.profiles[0])
+        assert rt.vacation_status["test"] is True
+        hass.states.async_set("person.a", "not_home")
+        await hass.async_block_till_done()
+        assert rt.modes["test"] == Mode.VACATION
+        hass.states.async_set("person.a", "home")
+        await hass.async_block_till_done()
+        assert not rt.vacation_status["test"]
+        await rt.close()
+        rt = Runtime(hass, "test")
+        await rt.load()
+        assert not rt.vacation_status["test"]
+    finally:
+        await rt.close()
+        await hass.async_stop(force=True)

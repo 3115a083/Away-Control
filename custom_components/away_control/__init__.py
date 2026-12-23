@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from datetime import datetime, UTC
 
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
@@ -14,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, VERSION
 from .presence import Presence
+from .engine import vacation_keys
 from .runtime import Runtime
 
 
@@ -70,7 +72,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await runtime.load()
         entry.runtime_data = runtime
         hass.data[DOMAIN] = runtime
-        await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+        await hass.config_entries.async_forward_entry_setups(
+            entry, ["sensor", "binary_sensor"]
+        )
         await panel_custom.async_register_panel(
             hass,
             DOMAIN,
@@ -88,7 +92,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if not await hass.config_entries.async_unload_platforms(entry, ["sensor"]):
+    if not await hass.config_entries.async_unload_platforms(
+        entry, ["sensor", "binary_sensor"]
+    ):
         return False
     await entry.runtime_data.close()
     frontend.async_remove_panel(hass, DOMAIN)
@@ -160,6 +166,11 @@ async def trigger(runtime, profile, mode):
         runtime.manual_vacation.add(profile.id)
     elif mode == "end_vacation":
         runtime.manual_vacation.discard(profile.id)
+        runtime.ended_periods[profile.id].update(
+            vacation_keys(profile, datetime.now(UTC))
+        )
+        if profile.calendar:
+            runtime.calendar_cancelled.add(profile.id)
     elif mode == "auto":
         runtime.external.pop(profile.id, None)
     else:

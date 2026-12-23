@@ -40,6 +40,10 @@ class Runtime:
         self.external: dict[str, Presence] = {}
         self.door_events: dict[str, tuple[str, float]] = {}
         self.manual_vacation: set[str] = set()
+        self.calendar_cancelled: set[str] = set()
+        self.vacation_status: dict[str, bool] = {}
+        self.started_periods: dict[str, set[str]] = defaultdict(set)
+        self.departed_periods: dict[str, set[str]] = defaultdict(set)
         self.ended_periods: dict[str, set[str]] = defaultdict(set)
         self.callbacks: set = set()
         self.log: deque = deque(maxlen=100)
@@ -73,6 +77,9 @@ class Runtime:
         self.manual_vacation = set(data.get("manual_vacation", [])) & {
             p.id for p in self.profiles
         }
+        self.calendar_cancelled = set(data.get("calendar_cancelled", [])) & {
+            p.id for p in self.profiles
+        }
         for pid, keys in data.get("ended_periods", {}).items():
             self.ended_periods[pid] = set(keys)
         self.active_dispatch = data.get("active_dispatch", {})
@@ -81,6 +88,10 @@ class Runtime:
             self.active_dispatch.clear()
         if self.last_execution and self.last_execution.get("status") == "dispatching":
             self.record("interrupted_action", self.last_execution.get("profile", ""))
+        for pid, keys in data.get("started_periods", {}).items():
+            self.started_periods[pid] = set(keys)
+        for pid, keys in data.get("departed_periods", {}).items():
+            self.departed_periods[pid] = set(keys)
         self.followups = data.get("followups", {})
         self.subscribe()
         for p in self.profiles:
@@ -106,7 +117,14 @@ class Runtime:
                     "last_execution": self.last_execution,
                     "active_dispatch": self.active_dispatch,
                     "followups": self.followups,
+                    "departed_periods": {
+                        k: sorted(v) for k, v in self.departed_periods.items() if v
+                    },
+                    "started_periods": {
+                        k: sorted(v) for k, v in self.started_periods.items() if v
+                    },
                     "manual_vacation": sorted(self.manual_vacation),
+                    "calendar_cancelled": sorted(self.calendar_cancelled),
                     "ended_periods": {
                         k: sorted(v) for k, v in self.ended_periods.items() if v
                     },
@@ -138,6 +156,7 @@ class Runtime:
             "status": {
                 p.id: {
                     "mode": self.modes.get(p.id, Mode.UNKNOWN),
+                    "vacation": self.vacation_status.get(p.id, False),
                     "reason": self.decisions.get(
                         p.id, Decision(Presence.UNKNOWN, "initializing")
                     ).reason,
@@ -241,9 +260,19 @@ class Runtime:
             deadlines.append(decision.deadline)
         active = set(vacation_keys(p, now))
         self.ended_periods[p.id].intersection_update(active)
-        was_vacation = self.baseline.get(p.id) == Mode.VACATION
+        self.started_periods[p.id].intersection_update(active)
+        self.departed_periods[p.id].intersection_update(active)
+        old_vacation = self.vacation_status.get(p.id)
+        if (
+            p.calendar
+            and self.readings.get(p.calendar, Reading("unknown", 0)).state == "off"
+            and p.id in self.calendar_cancelled
+        ):
+            self.calendar_cancelled.discard(p.id)
+            self.hass.async_create_task(self.persist())
         vacation = p.id in self.manual_vacation or bool(
             p.calendar
+            and p.id not in self.calendar_cancelled
             and self.readings.get(p.calendar, Reading("unknown", 0)).state == "on"
             and decision.presence == Presence.AWAY
         )
@@ -251,13 +280,30 @@ class Runtime:
             key = v.start.isoformat()
             if key not in active or key in self.ended_periods[p.id]:
                 continue
-            if v.early_return and was_vacation and decision.presence == Presence.HOME:
+            if (
+                v.early_return
+                and key in self.departed_periods[p.id]
+                and decision.presence == Presence.HOME
+            ):
                 self.ended_periods[p.id].add(key)
                 self.hass.async_create_task(self.persist())
                 continue
-            vacation |= (
-                not v.departure or decision.presence == Presence.AWAY or was_vacation
-            )
+            if (
+                decision.presence == Presence.AWAY
+                and key not in self.departed_periods[p.id]
+            ):
+                self.departed_periods[p.id].add(key)
+                self.hass.async_create_task(self.persist())
+            if (
+                not v.departure
+                or decision.presence == Presence.AWAY
+                or key in self.started_periods[p.id]
+            ):
+                vacation = True
+                if key not in self.started_periods[p.id]:
+                    self.started_periods[p.id].add(key)
+                    self.hass.async_create_task(self.persist())
+        self.vacation_status[p.id] = bool(vacation and p.enabled)
         desired = Mode(decision.presence)
         if vacation and p.enabled and decision.presence == Presence.AWAY:
             desired = Mode.VACATION
@@ -307,7 +353,11 @@ class Runtime:
             self.timers[p.id] = async_call_later(
                 self.hass, max(0.01, min(deadlines) - timestamp), wake
             )
-        if old_mode != desired or old_decision != decision:
+        if (
+            old_mode != desired
+            or old_decision != decision
+            or old_vacation != self.vacation_status[p.id]
+        ):
             self.publish()
         self.schedule_sim(p)
 
@@ -408,7 +458,7 @@ class Runtime:
                 "id": context.id,
                 "status": "dispatching",
             }
-            self.active_dispatch[context.id] = self.last_execution
+            self.active_dispatch[target] = self.last_execution
             # Persist the intent before sending the command; never replay an interrupted call.
             await self.persist()
             if not self.allowed(p, mode, action):
@@ -417,7 +467,7 @@ class Runtime:
                     "id": context.id,
                     "status": "blocked",
                 }
-                self.active_dispatch.pop(context.id, None)
+                self.active_dispatch.pop(target, None)
                 await self.persist()
                 return False
             try:
@@ -436,10 +486,10 @@ class Runtime:
                     "id": context.id,
                     "status": "failed",
                 }
-                self.active_dispatch.pop(context.id, None)
+                self.active_dispatch.pop(target, None)
                 await self.persist()
                 return False
-            self.active_dispatch.pop(context.id, None)
+            self.active_dispatch.pop(target, None)
             self.last_execution = {"profile": p.id, "id": context.id, "status": "sent"}
             if action.restore and mode != Mode.HOME and current.state in ("on", "off"):
                 self.snapshots[p.id].setdefault(
@@ -520,7 +570,11 @@ class Runtime:
             self.snapshots.clear()
             self.external.clear()
             self.manual_vacation.clear()
+            self.calendar_cancelled.clear()
             self.ended_periods.clear()
+            self.started_periods.clear()
+            self.departed_periods.clear()
+            self.vacation_status.clear()
             self.followups.clear()
             # Do not subscribe to a new actionable configuration if storage fails.
             try:
