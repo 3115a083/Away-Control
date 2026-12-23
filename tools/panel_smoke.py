@@ -1,12 +1,15 @@
 """Standalone panel rendering smoke checks; HA backend/selectors are stubbed."""
 
 from pathlib import Path
+import os
 from playwright.sync_api import sync_playwright
 
 PANEL = Path(__file__).parents[1] / "custom_components/away_control/panel.js"
 with sync_playwright() as p:
     browser = p.chromium.launch(
-        headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox"]
+        headless=True,
+        executable_path=os.environ.get("CHROMIUM_EXECUTABLE"),
+        args=["--no-sandbox"],
     )
     for width, scheme in [(1200, "light"), (390, "dark")]:
         page = browser.new_page(
