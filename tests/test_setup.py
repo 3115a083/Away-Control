@@ -106,3 +106,11 @@ def test_websocket_admin_boundary():
         for user in (None, SimpleNamespace(is_admin=False)):
             with pytest.raises(Unauthorized):
                 command(None, SimpleNamespace(user=user), {"id": 1})
+
+
+def test_marketplace_update_from_both_public_betas():
+    from homeassistant.components.marketplace.utils.version import is_newer_version
+    from custom_components.away_control.const import VERSION
+
+    for prior in ("v0.1.0-beta", "v0.1.0-beta.1"):
+        assert is_newer_version("v" + VERSION, prior) is True

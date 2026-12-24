@@ -1,7 +1,7 @@
 {
   "domain": "away_control",
   "name": "Away Control",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.1-beta",
   "codeowners": ["@3115a083"],
   "config_flow": true,
   "dependencies": ["frontend", "websocket_api", "panel_custom"],

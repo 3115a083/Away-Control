@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 root = Path(__file__).resolve().parents[1]
 component = root / "custom_components" / "away_control"
 manifest = json.loads((component / "manifest.json").read_text())
-assert manifest["version"] == "0.1.0-beta.2"
+assert manifest["version"] == "0.1.1-beta"
 assert manifest["domain"] == "away_control"
 assert manifest["requirements"] == []
 assert manifest["config_flow"] is True

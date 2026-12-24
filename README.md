@@ -1,6 +1,6 @@
 # Away Control
 
-Home Assistant custom integration for presence, absence, vacation and occupancy simulation. Current public test candidate **0.1.0-beta.2**. Not approved for unattended production use.
+Home Assistant custom integration for presence, absence, vacation and occupancy simulation. Current public test candidate **0.1.1-beta**. Not approved for unattended production use.
 
 ## Test installation (disposable HA only)
 

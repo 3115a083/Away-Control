@@ -39,7 +39,7 @@ with sync_playwright() as p:
             }"""
         )
         page.get_by_role("heading", name="Wohnung").wait_for()
-        assert page.get_by_text("v0.1.0-beta.2").is_visible()
+        assert page.get_by_text("v0.1.1-beta").is_visible()
         assert (
             page.get_by_role("button", name="Automatisch").get_attribute("aria-pressed")
             == "true"

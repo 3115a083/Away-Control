@@ -13,9 +13,10 @@
 - Visible blueprint migration in Overview, Profiles and Import: select a configured automation, paste YAML, or choose a local YAML file. Read-only validation preview maps supported Area Occupancy Manager inputs. Unsupported sequences are reported, not executed; migrated profiles are disabled until manually reviewed and enabled.
 - Added parser bounds, safe YAML handling, duplicate-key rejection and administrator-only preview endpoint. No changes to the old automation.
 
-## 0.1.0-beta.2 (public test candidate, 2026-12-24)
+## 0.1.1-beta (public test candidate, 2026-12-24)
 
 - Redesigned the HA-themed panel with a native menu event, compact branded header/version, icon-first navigation, profile state tiles, evidence counts and segmented automatic/manual controls.
 - Retain the approved symbol in all eight native branding filenames, with a matching versioned panel asset and light/dark variants.
 - Regression test uses the real HA Marketplace archive extractor, loader and both local brand API views.
 - Blueprint migration remains directly reachable, disabled by default, with preview and warnings.
+- Patch version increment ensures native Marketplace recognizes updates from both previously released beta tags.
