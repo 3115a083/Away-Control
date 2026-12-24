@@ -1,6 +1,8 @@
 """Real Home Assistant bootstrap, config flow, permissions and unload smoke."""
 
-import shutil
+from collections import deque
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path
 
 import pytest
@@ -11,8 +13,27 @@ from homeassistant.data_entry_flow import FlowResultType
 
 @pytest.mark.asyncio
 async def test_setup_flow_and_unload(tmp_path, monkeypatch):
-    shutil.copytree(
-        Path(__file__).parents[1] / "custom_components", tmp_path / "custom_components"
+    from homeassistant.components.marketplace.repositories.base import RepositoryArchive
+    from homeassistant.components.brands import (
+        BrandsIntegrationView,
+        BrandsMarketplaceView,
+    )
+    from homeassistant.components.brands.const import ALLOWED_IMAGES
+    from homeassistant.components.http import KEY_AUTHENTICATED
+    from aiohttp.test_utils import make_mocked_request
+
+    # Exercise Core's actual Marketplace archive extractor with GitHub-style paths.
+    source = Path(__file__).parents[1]
+    archive = BytesIO()
+    with ZipFile(archive, "w") as package:
+        for path in (source / "custom_components" / "away_control").rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts:
+                package.write(
+                    path, "Away-Control-release/" + str(path.relative_to(source))
+                )
+    destination = tmp_path / "custom_components" / "away_control"
+    RepositoryArchive(archive.getvalue()).extract_directory(
+        "custom_components/away_control", str(destination)
     )
     hass = HomeAssistant(str(tmp_path))
     # Network-interface enumeration is unavailable in the test sandbox.
@@ -38,6 +59,19 @@ async def test_setup_flow_and_unload(tmp_path, monkeypatch):
             hass,
         )
         assert result is hass
+        integration = (await loader.async_get_custom_components(hass))["away_control"]
+        assert integration.has_branding
+        # Both authentic HA brands endpoints must return the actual installed
+        # asset, not a placeholder or CDN image. No external calls required.
+        hass.data.setdefault("brands", deque(["test-token"]))
+        request = make_mocked_request("GET", "/?placeholder=no")
+        request[KEY_AUTHENTICATED] = True
+        for view in (BrandsIntegrationView(hass), BrandsMarketplaceView(hass)):
+            for name in ALLOWED_IMAGES:
+                response = await view.get(request, "away_control", name)
+                assert response.status == 200
+                assert response.content_type == "image/png"
+                assert response.body == (destination / "brand" / name).read_bytes()
         flow = await hass.config_entries.flow.async_init(
             "away_control", context={"source": "user"}
         )

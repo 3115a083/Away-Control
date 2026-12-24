@@ -27,7 +27,17 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 f"/away_control/{VERSION}/panel.js",
                 str(Path(__file__).parent / "panel.js"),
                 False,
-            )
+            ),
+            StaticPathConfig(
+                f"/away_control/{VERSION}/icon.png",
+                str(Path(__file__).parent / "brand" / "icon.png"),
+                False,
+            ),
+            StaticPathConfig(
+                f"/away_control/{VERSION}/dark_icon.png",
+                str(Path(__file__).parent / "brand" / "dark_icon.png"),
+                False,
+            ),
         ]
     )
     for command in (ws_get, ws_save, ws_trigger, ws_subscribe, ws_import_preview):

@@ -161,6 +161,7 @@ class Runtime:
                         p.id, Decision(Presence.UNKNOWN, "initializing")
                     ).reason,
                     "pending": self.pending.get(p.id),
+                    "manual_mode": self.external.get(p.id),
                 }
                 for p in self.profiles
             },
