@@ -60,9 +60,15 @@ async def test_setup_flow_and_unload(tmp_path, monkeypatch):
 def test_websocket_admin_boundary():
     from types import SimpleNamespace
     from homeassistant.exceptions import Unauthorized
-    from custom_components.away_control import ws_get, ws_save, ws_trigger, ws_subscribe
+    from custom_components.away_control import (
+        ws_get,
+        ws_save,
+        ws_trigger,
+        ws_subscribe,
+        ws_import_preview,
+    )
 
-    for command in (ws_get, ws_save, ws_trigger, ws_subscribe):
+    for command in (ws_get, ws_save, ws_trigger, ws_subscribe, ws_import_preview):
         for user in (None, SimpleNamespace(is_admin=False)):
             with pytest.raises(Unauthorized):
                 command(None, SimpleNamespace(user=user), {"id": 1})

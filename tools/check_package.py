@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 root = Path(__file__).resolve().parents[1]
 component = root / "custom_components" / "away_control"
 manifest = json.loads((component / "manifest.json").read_text())
-assert manifest["version"] == "0.1.0-beta"
+assert manifest["version"] == "0.1.0-beta.1"
 assert manifest["domain"] == "away_control"
 assert manifest["requirements"] == []
 assert manifest["config_flow"] is True
@@ -27,5 +27,9 @@ with TemporaryDirectory() as tmp:
         assert archive.testzip() is None
         assert "custom_components/away_control/manifest.json" in archive.namelist()
         assert "custom_components/away_control/panel.js" in archive.namelist()
+        assert "custom_components/away_control/brand/icon.png" in archive.namelist()
+        assert (
+            "custom_components/away_control/blueprint_import.py" in archive.namelist()
+        )
         assert not any(name.endswith((".pyc", ".env")) for name in archive.namelist())
         print(f"Package structure verified: {len(archive.namelist())} files")

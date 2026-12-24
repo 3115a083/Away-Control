@@ -22,7 +22,14 @@ with sync_playwright() as p:
         )
         page.add_script_tag(path=str(PANEL))
         page.evaluate(
-            """() => {document.querySelector('away-control-panel').hass={language:'de',states:{'person.a':{attributes:{friendly_name:'Test Person'}}},callWS:async()=>({profiles:[{id:'one',name:'Wohnung',scope:'household',people:['person.a']}],dry_run:true,revision:0,status:{one:{mode:'home',reason:'occupied'}},activity:[],simulation:{}})};}"""
+            """() => {
+              const profile={id:'one',name:'Wohnung',scope:'household',people:['person.a']};
+              const imported={id:'import_one', name:'Migriert',scope:'area',enabled:false,people:['person.a'],sensors:[],guards:[],guests:[],away_actions:[],home_actions:[],timed_actions:[],absence_delay:180,inactivity_delay:1200,evidence_policy:'all'};
+              document.querySelector('away-control-panel').hass={language:'de',
+                states:{'person.a':{attributes:{friendly_name:'Test Person'}},'automation.occupancy':{attributes:{id:'123',friendly_name:'Area Occupancy Manager'}}},
+                callApi:async(method,path)=>{if(method!=='GET'||path!=='config/automation/config/123')throw Error('wrong endpoint');return {alias:'Migriert',use_blueprint:{path:'owner/area_occupancy_manager.yaml',input:{tracked_entities:['person.a']}}};},
+                callWS:async(msg)=>msg.type==='away_control/import_preview'?{profile:imported,warnings:[{field:'occupancy_helper',reason:'native_replacement'}]}:{profiles:[profile],dry_run:true,revision:0,status:{one:{mode:'home',reason:'occupied'}},activity:[],simulation:{}}};
+            }"""
         )
         page.get_by_role("heading", name="Wohnung").wait_for()
         for tab in [
@@ -32,12 +39,30 @@ with sync_playwright() as p:
             "Simulation",
             "Aktivität",
             "Einstellungen",
+            "Import",
             "Übersicht",
         ]:
             page.get_by_role("button", name=tab, exact=True).click()
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= innerWidth"
             ), (width, tab)
+        page.get_by_role("button", name="Blueprint importieren", exact=True).click()
+        page.get_by_label("Bestehende Automation auswählen").select_option(
+            "automation.occupancy"
+        )
+        page.get_by_role("button", name="Automation laden und prüfen").click()
+        page.get_by_role("heading", name="Migriert").wait_for()
+        assert page.get_by_text("occupancy_helper:", exact=False).is_visible()
+        page.get_by_role("button", name="Als deaktiviertes Profil übernehmen").click()
+        assert page.get_by_role("heading", name="Migriert").is_visible()
+        assert page.get_by_label("Aktiv", exact=True).last.is_checked() is False
+        page.get_by_role("button", name="Import", exact=True).click()
+        page.get_by_label("Automation als YAML").fill(
+            "use_blueprint: {path: area_occupancy_manager.yaml}"
+        )
+        page.get_by_role("button", name="Importvorschau prüfen").click()
+        page.get_by_role("heading", name="Migriert").wait_for()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.get_by_role("button", name="Profile", exact=True).focus()
         page.keyboard.press("Enter")
         page.get_by_role("button", name="Profil hinzufügen").click()

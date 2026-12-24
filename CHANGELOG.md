@@ -5,3 +5,10 @@
 - Added vacation schedules/calendar/manual triggers, optional notifications, independent timed follow-ups, state-based restoration and overlapping owner protection.
 - Added scheduled, random and recorder-derived simulation planning, admin API, native status entities, German/English theme-aware sidebar, HACS metadata, and current-HA test harness.
 - Release withheld pending the remaining functional, security and UI acceptance gates. See docs/VERIFICATION.md.
+
+## 0.1.0-beta.1 (public test build, 2026-12-24)
+
+- Preserve the existing home-export-outline sidebar symbol as local light/dark integration branding.
+- Home Assistant-themed responsive cards, status counters, icon navigation, profile state accents, and grouped editors.
+- Visible blueprint migration in Overview, Profiles and Import: select a configured automation, paste YAML, or choose a local YAML file. Read-only validation preview maps supported Area Occupancy Manager inputs. Unsupported sequences are reported, not executed; migrated profiles are disabled until manually reviewed and enabled.
+- Added parser bounds, safe YAML handling, duplicate-key rejection and administrator-only preview endpoint. No changes to the old automation.

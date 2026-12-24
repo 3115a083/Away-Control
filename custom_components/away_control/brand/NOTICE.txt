@@ -1,0 +1,6 @@
+Away Control uses the existing sidebar glyph mdi:home-export-outline
+from Pictogrammers Material Design Icons, redistributed as PNG with
+Away Control colors. Source:
+https://github.com/Templarian/MaterialDesign-SVG/blob/master/svg/home-export-outline.svg
+Source blob a079b81fd1ffc5d202df43c0b7e853bde841460e.
+The icon is licensed under Apache License 2.0.
