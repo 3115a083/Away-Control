@@ -13,7 +13,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import DOMAIN, VERSION
+from homeassistant.loader import async_get_integration
+
+from .const import DOMAIN
 from .targets import resolve_targets
 from .presence import Presence
 from .engine import vacation_keys
@@ -21,20 +23,21 @@ from .runtime import Runtime
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    version = (await async_get_integration(hass, DOMAIN)).version
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                f"/away_control/{VERSION}/panel.js",
+                f"/away_control/{version}/panel.js",
                 str(Path(__file__).parent / "panel.js"),
                 False,
             ),
             StaticPathConfig(
-                f"/away_control/{VERSION}/icon.png",
+                f"/away_control/{version}/icon.png",
                 str(Path(__file__).parent / "brand" / "icon.png"),
                 False,
             ),
             StaticPathConfig(
-                f"/away_control/{VERSION}/dark_icon.png",
+                f"/away_control/{version}/dark_icon.png",
                 str(Path(__file__).parent / "brand" / "dark_icon.png"),
                 False,
             ),
@@ -78,7 +81,9 @@ def get_runtime(hass: HomeAssistant) -> Runtime | None:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if get_runtime(hass) is not None:
         return False
+    version = (await async_get_integration(hass, DOMAIN)).version
     runtime = Runtime(hass, entry.entry_id)
+    runtime.version = version
     try:
         await runtime.load()
         entry.runtime_data = runtime
@@ -89,10 +94,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await panel_custom.async_register_panel(
             hass,
             DOMAIN,
-            "away-control-panel",
+            f"away-control-panel-{version.replace('.', '-')}",
             sidebar_title="Away Control",
             sidebar_icon="mdi:home-export-outline",
-            module_url=f"/away_control/{VERSION}/panel.js",
+            module_url=f"/away_control/{version}/panel.js",
             require_admin=True,
         )
     except Exception:

@@ -115,7 +115,10 @@ const dict = {
     advanced: "Erweiterte Zustandsbedingungen (JSON)",
   },
 };
-const version = "0.1.2-beta";
+// The module URL comes from the installed manifest. Keep old tabs from
+// reusing a previous, immutable custom element registration after an update.
+const version = new URL(import.meta.url).pathname.split("/").at(-2);
+const panelName = "away-control-panel-" + version.replaceAll(".", "-");
 const operations = {
   light: ["turn_on", "turn_off"],
   switch: ["turn_on", "turn_off"],
@@ -142,6 +145,14 @@ class AwayControlPanel extends HTMLElement {
       value.connection
         .subscribeMessage(
           (data) => {
+            // A reconnect can happen on any tab, including during setup.
+            if (this.data && data.version && data.version !== version) {
+              if (this.data.version !== data.version) {
+                this.data.version = data.version;
+                this.render();
+              }
+              return;
+            }
             if (!this.data || this.dirty || this.wizard || this.loading) return;
             if (this.tab === "overview" || this.tab === "activity") {
               this.data = data;
@@ -1474,6 +1485,16 @@ class AwayControlPanel extends HTMLElement {
       this.el("p", this.status || "…", main);
       return;
     }
+    if (this.data.version && this.data.version !== version) {
+      this.el("p", this.lang === "de"
+        ? "Away Control wurde aktualisiert. Lade die Seite neu. Ungespeicherte Änderungen gehen dabei verloren."
+        : "Away Control was updated. Reload the page. Unsaved changes will be lost.", main);
+      this.button(main, this.lang === "de" ? "Seite neu laden" : "Reload page",
+        () => window.location.reload(), "refresh");
+      toolbar.hidden = true;
+      toolbar.replaceChildren();
+      return;
+    }
     if (this.wizard) {
       this.renderWizard(main);
       return;
@@ -2058,5 +2079,4 @@ class AwayControlPanel extends HTMLElement {
     }
   }
 }
-if (!customElements.get("away-control-panel"))
-  customElements.define("away-control-panel", AwayControlPanel);
+if (!customElements.get(panelName)) customElements.define(panelName, AwayControlPanel);

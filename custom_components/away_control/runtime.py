@@ -20,6 +20,7 @@ from .simulation import plan
 
 class Runtime:
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self.version: str | None = None
         self.hass = hass
         self.store = Store(
             hass, 1, f"away_control.{entry_id}", private=True, atomic_writes=True
@@ -150,6 +151,7 @@ class Runtime:
 
     def snapshot(self) -> dict:
         return {
+            "version": self.version,
             "profiles": self.raw,
             "dry_run": self.dry_run,
             "revision": self.revision,

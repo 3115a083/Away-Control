@@ -1,6 +1,7 @@
 """Validate the repository integration package without installing it anywhere."""
 
 import json
+import re
 from pathlib import Path
 from zipfile import ZipFile
 from tempfile import TemporaryDirectory
@@ -8,7 +9,7 @@ from tempfile import TemporaryDirectory
 root = Path(__file__).resolve().parents[1]
 component = root / "custom_components" / "away_control"
 manifest = json.loads((component / "manifest.json").read_text())
-assert manifest["version"] == "0.1.2-beta"
+assert re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", manifest["version"])
 assert manifest["domain"] == "away_control"
 assert manifest["requirements"] == []
 assert manifest["config_flow"] is True
@@ -18,7 +19,7 @@ for file in ("strings.json", "translations/en.json", "translations/de.json"):
     data = json.loads((component / file).read_text())
     assert data["config"]["step"]["user"]["title"]
 with TemporaryDirectory() as tmp:
-    package = Path(tmp) / "away_control-0.1.0-beta.zip"
+    package = Path(tmp) / f"away_control-{manifest['version']}.zip"
     with ZipFile(package, "w") as archive:
         for path in sorted(component.rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
@@ -32,8 +33,8 @@ with TemporaryDirectory() as tmp:
                 for scale in ("", "@2x"):
                     filename = f"custom_components/away_control/brand/{variant}{kind}{scale}.png"
                     assert archive.read(filename).startswith(b"\x89PNG\r\n\x1a\n")
-        assert manifest["version"] in (component / "const.py").read_text()
-        assert manifest["version"] in (component / "panel.js").read_text()
+        assert manifest["version"] not in (component / "const.py").read_text()
+        assert manifest["version"] not in (component / "panel.js").read_text()
         assert "custom_components/away_control/targets.py" in archive.namelist()
         assert (
             "custom_components/away_control/blueprint_import.py"

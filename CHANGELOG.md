@@ -27,3 +27,9 @@
 - Removed duplicate selector labels. Select one profile and expand the relevant settings. Presence settings now live inside Profiles.
 - Added explicit target previews for multiple entities, groups, areas and native device targets. Only confirmed individual targets are saved. Global dry run and active profiles are preserved when appending a disabled wizard draft.
 - Added target validation, separate restoration, update path and mobile/desktop wizard tests. Back up before upgrading as old versions cannot parse multi-target actions.
+
+## 0.1.3 (2026-12-25)
+
+- First regular public release. The Marketplace recognizes this version as newer than all four public betas.
+- Register a separate custom element per installed version. The panel URL, element name and version label now derive from the manifest. A detected backend mismatch offers a manual reload instead of editing with an outdated panel.
+- Added upgrade regression checks, a German setup guide and troubleshooting. No profile migration required.

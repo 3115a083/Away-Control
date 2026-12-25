@@ -82,6 +82,13 @@ async def test_setup_flow_and_unload(tmp_path, monkeypatch):
         await hass.async_block_till_done()
         assert entry.state.value == "loaded"
         assert hass.data["away_control"] is entry.runtime_data
+        from homeassistant.components.frontend import DATA_PANELS
+
+        panel = hass.data[DATA_PANELS]["away_control"].config["_panel_custom"]
+        version = integration.version
+        assert entry.runtime_data.snapshot()["version"] == version
+        assert panel["module_url"] == f"/away_control/{version}/panel.js"
+        assert panel["name"] == "away-control-panel-" + version.replace(".", "-")
         assert hass.services.has_service("away_control", "set_mode")
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert "away_control" not in hass.data
@@ -110,7 +117,13 @@ def test_websocket_admin_boundary():
 
 def test_marketplace_update_from_public_betas():
     from homeassistant.components.marketplace.utils.version import is_newer_version
-    from custom_components.away_control.const import VERSION
+    import json
 
-    for prior in ("v0.1.0-beta", "v0.1.0-beta.1", "v0.1.1-beta"):
-        assert is_newer_version("v" + VERSION, prior) is True
+    version = json.loads(
+        (
+            Path(__file__).parents[1] / "custom_components/away_control/manifest.json"
+        ).read_text()
+    )["version"]
+
+    for prior in ("v0.1.0-beta", "v0.1.0-beta.1", "v0.1.1-beta", "v0.1.2-beta"):
+        assert is_newer_version("v" + version, prior) is True

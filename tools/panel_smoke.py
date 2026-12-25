@@ -2,9 +2,12 @@
 
 from pathlib import Path
 import os
+import json
 from playwright.sync_api import sync_playwright
 
 PANEL = Path(__file__).parents[1] / "custom_components/away_control/panel.js"
+version = json.loads((PANEL.parent / "manifest.json").read_text())["version"]
+tag = "away-control-panel-" + version.replace(".", "-")
 with sync_playwright() as p:
     browser = p.chromium.launch(
         headless=True,
@@ -27,15 +30,38 @@ with sync_playwright() as p:
                 content_type="image/png",
             ),
         )
-        page.add_script_tag(path=str(PANEL))
+        page.evaluate("""() => {
+          customElements.define('away-control-panel', class extends HTMLElement {});
+        }""")
+        page.route(
+            "**/away_control/*/panel.js",
+            lambda route: route.fulfill(
+                path=str(PANEL),
+                content_type="text/javascript",
+                headers={"Access-Control-Allow-Origin": "*"},
+            ),
+        )
+        page.add_script_tag(
+            type="module",
+            url=f"https://away-control.test/away_control/{version}/panel.js",
+        )
+        page.evaluate(
+            """tag => {
+          const panel = document.createElement(tag);
+          document.querySelector("away-control-panel").replaceWith(panel);
+          window.panel = panel;
+        }""",
+            tag,
+        )
         page.set_default_timeout(4000)
         page.evaluate("""() => {
           window.calls=[];
-          const panel=document.querySelector('away-control-panel');
+          const panel=window.panel;
           window.panel=panel;
           let data={profiles:[],dry_run:true,revision:0,status:{},activity:[],simulation:{}};
           panel.hass={language:'de',areas:{kitchen:{name:'Küche'}},
             states:Object.fromEntries(Object.entries({'person.a':'Alex','device_tracker.guest':'Besuch','binary_sensor.a':'Bewegung','input_boolean.guest':'Gäste','light.kitchen':'Decke','light.table':'Tisch','group.room':'Küchenlichter'}).map(([id,friendly_name])=>[id,{attributes:{friendly_name}}])),
+            connection:{subscribeMessage:async callback=>{window.receive=callback;return ()=>{}}},
             callWS:async(msg)=>{
               calls.push(structuredClone(msg));
               if(msg.type==='away_control/targets'){
@@ -58,7 +84,11 @@ with sync_playwright() as p:
         page.wait_for_function(
             "panel.shadowRoot.querySelector('img.header-logo')?.naturalWidth === 256"
         )
-        assert page.get_by_text("v0.1.2-beta").is_visible()
+        assert page.get_by_text("v" + version).is_visible()
+        page.evaluate("window.receive({version:'99.0.0'})")
+        assert page.get_by_text("Seite neu laden", exact=True).is_visible()
+        assert not page.locator("[data-save]").count()
+        page.evaluate("v=>{panel.data.version=v; panel.render()}", version)
         assert not page.get_by_text("Blueprint", exact=False).count()
         if width == 390:
             page.evaluate(
