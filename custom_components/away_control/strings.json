@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Away Control",
+        "description": "After adding Away Control, open it in the sidebar. The optional setup assistant guides you through your first profile."
+      }
+    },
+    "abort": {
+      "already_configured": "Away Control is already configured."
+    }
+  }
+}
