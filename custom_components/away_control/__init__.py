@@ -14,7 +14,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, VERSION
-from .blueprint_import import preview
+from .targets import resolve_targets
 from .presence import Presence
 from .engine import vacation_keys
 from .runtime import Runtime
@@ -40,7 +40,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             ),
         ]
     )
-    for command in (ws_get, ws_save, ws_trigger, ws_subscribe, ws_import_preview):
+    for command in (ws_get, ws_save, ws_trigger, ws_subscribe, ws_targets):
         websocket_api.async_register_command(hass, command)
 
     async def service_handler(call):
@@ -211,19 +211,20 @@ def ws_subscribe(hass, connection, msg):
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "away_control/import_preview",
-        vol.Required("yaml"): vol.All(str, vol.Length(max=65536)),
+        vol.Required("type"): "away_control/targets",
+        vol.Required("domain"): str,
+        vol.Required("selection"): dict,
     }
 )
 @websocket_api.require_admin
-@websocket_api.async_response
-async def ws_import_preview(hass, connection, msg):
+@callback
+def ws_targets(hass, connection, msg):
     if get_runtime(hass) is None:
         connection.send_error(msg["id"], "not_loaded", "Away Control is not loaded")
         return
     try:
-        result = await hass.async_add_executor_job(preview, msg["yaml"])
+        targets = resolve_targets(hass, msg["domain"], msg["selection"])
     except ValueError as exc:
-        connection.send_error(msg["id"], "invalid_import", str(exc))
+        connection.send_error(msg["id"], "invalid_target", str(exc))
         return
-    connection.send_result(msg["id"], result)
+    connection.send_result(msg["id"], targets)

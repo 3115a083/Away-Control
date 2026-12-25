@@ -11,3 +11,7 @@ Native responsive sidebar panel, HA themes, German/English: overview, profiles, 
 Entry-scoped runtime, event subscriptions, cancellable deadlines, versioned storage, no extra database or cloud. Persist plans and reconcile after restart without replaying unsafe actions. Unknown evidence blocks automatic vacancy. Validate immediately before dispatch. Do not retry non-idempotent actions blindly.
 ## Acceptance
 Compare Area Occupancy Manager blueprint including custom triggers, sleep/guest guards and reconciliation. Test overlap, restart, sensor failure, DST, calendar cancellation, manual overrides, unload, permissions and simulation safety. Verify actual HA minimum/current compatibility and HACS packaging before release. No production deployment or main merge until verified.
+
+## User revision, 2026-12-25
+
+Retire blueprint import. Provide optional, skippable onboarding with people, sensors, guest detection, areas, entity groups, suggested actions, return behavior and review. Keep existing profiles, show a single profile editor at a time and remove duplicate selector captions. Support targeted native actions for areas, devices and groups through individual target preview.

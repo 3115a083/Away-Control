@@ -34,3 +34,11 @@ Date: 2026-12-24. Base: develop/away-control 0314fc7c52aa1cc6cd6a0954051ddd7cd05
 - Redesigned responsive native-themed panel uses a versioned local logo URL and HA's sidebar toggle event. Status counts and mode controls reflect runtime data; no dummy charts or invented events.
 - Local runtime checks: 36 tests and 5 subtests passed. Package, lint, JS syntax and compilation checked. Standalone browser checks extended for logo, menu event and actual mode controls; remote CI required before publication. No full native frontend/device acceptance, production change or main merge.
 - Core Marketplace version comparison returned false for v0.1.0-beta.2 against v0.1.0-beta. The patch version v0.1.1-beta is newer than both released versions, verified with Core’s actual comparison utility; beta.2 was never released.
+
+## 0.1.2-beta, 2026-12-25
+
+The updated user decision supersedes the earlier optional blueprint migration scope. The importer, its WebSocket command and parser tests were removed. The disabled profiles it created remain supported. Onboarding is optional and saves only after review. Skip is remembered per user in that browser when local storage is available.
+
+Local checks on Python 3.14.2 and Home Assistant 2026.12.2 passed with 40 tests and 5 subtests, plus Ruff lint and format, compilation, JS syntax and the 27-file package check. Tests cover real area/entity registries, mixed and nested groups, duplicate selection, area boundaries, empty and invalid targets, cycle and size limits, a single delay per selection, evidence conflicts, new disabled profile insertion, on/off restoration, manual changes, admin-only preview and Marketplace version comparison with all three earlier releases.
+
+Standalone Chromium exercised 1200 px light and 390 px dark layouts including skip, back, review, guest selection, room and group previews, restore, profile switching and native selector events. Inspected mobile and desktop screenshots and fixed a wrapping button. HA WebSocket and selector widgets in the browser fixture are simulated. No live hardware, production instance, native client acceptance or Main merge. The earlier full acceptance gaps still apply except for superseded import requirements.

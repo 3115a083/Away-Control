@@ -1,1 +1,13 @@
-{"config":{"step":{"user":{"title":"Away Control","description":"Away Control einrichten. Profile werden in der Seitenleiste verwaltet. Standardmäßig sind keine Geräteaktionen eingerichtet."}},"abort":{"already_configured":"Away Control ist bereits eingerichtet."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Away Control",
+        "description": "Öffne nach dem Hinzufügen Away Control in der Seitenleiste. Der Assistent führt dich durch dein erstes Profil. Du kannst ihn überspringen."
+      }
+    },
+    "abort": {
+      "already_configured": "Away Control ist bereits eingerichtet."
+    }
+  }
+}

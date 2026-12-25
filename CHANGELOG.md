@@ -20,3 +20,10 @@
 - Regression test uses the real HA Marketplace archive extractor, loader and both local brand API views.
 - Blueprint migration remains directly reachable, disabled by default, with preview and warnings.
 - Patch version increment ensures native Marketplace recognizes updates from both previously released beta tags.
+
+## 0.1.2-beta (2026-12-25)
+
+- Replaced blueprint import and its admin API with optional guided profile setup. Existing profiles remain available.
+- Removed duplicate selector labels. Select one profile and expand the relevant settings. Presence settings now live inside Profiles.
+- Added explicit target previews for multiple entities, groups, areas and native device targets. Only confirmed individual targets are saved. Global dry run and active profiles are preserved when appending a disabled wizard draft.
+- Added target validation, separate restoration, update path and mobile/desktop wizard tests. Back up before upgrading as old versions cannot parse multi-target actions.

@@ -176,6 +176,8 @@ class Runtime:
         self.index.clear()
         self.targets.clear()
         for p in self.profiles:
+            if not p.enabled:
+                continue
             for k in p.sources:
                 self.index[k].add(p.id)
             for a in p.all_actions:
@@ -558,6 +560,27 @@ class Runtime:
         async with self.config_lock:
             if self.closed or revision != self.revision:
                 raise ValueError("Configuration changed; reload")
+            # Appending a disabled wizard draft must not cancel other profiles'
+            # delayed actions, vacations, manual overrides or restoration snapshots.
+            if (
+                len(profiles) == len(self.profiles) + 1
+                and not profiles[-1].enabled
+                and profiles[:-1] == self.profiles
+                and dry_run == self.dry_run
+            ):
+                old_raw, old_profiles = self.raw, self.profiles
+                self.raw, self.profiles = raw, profiles
+                self.revision += 1
+                try:
+                    await self.persist()
+                except Exception:
+                    self.raw, self.profiles = old_raw, old_profiles
+                    self.revision -= 1
+                    raise
+                self.decisions[profiles[-1].id] = Decision(Presence.UNKNOWN, "disabled")
+                self.modes[profiles[-1].id] = Mode.UNKNOWN
+                self.publish()
+                return
             self.reconfiguring = True
             await self.stop_listeners()
             old = (self.raw, self.profiles, self.dry_run, self.revision)

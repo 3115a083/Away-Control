@@ -146,7 +146,26 @@ class Action:
 
 
 def actions(raw: Any) -> tuple[Action, ...]:
-    return tuple(Action.parse(x) for x in seq(raw, MAX_ACTIONS, "actions"))
+    result = []
+    for row in seq(raw, MAX_ACTIONS, "actions"):
+        if isinstance(row, dict) and isinstance(row.get("entity_id"), list):
+            ids = entities(row["entity_id"], frozenset(ACTIONS), "action targets")
+            require(len({key.split(".")[0] for key in ids}) == 1, "target domain")
+            for i, key in enumerate(ids):
+                # Apply the delay once per selection, not once per device.
+                result.append(
+                    Action.parse(
+                        {
+                            **row,
+                            "entity_id": key,
+                            "delay": 0 if i else row.get("delay", 0),
+                        }
+                    )
+                )
+        else:
+            result.append(Action.parse(row))
+        require(len(result) <= 128, "expanded action limit")
+    return tuple(result)
 
 
 @dataclass(frozen=True, slots=True)

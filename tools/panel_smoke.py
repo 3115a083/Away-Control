@@ -28,73 +28,134 @@ with sync_playwright() as p:
             ),
         )
         page.add_script_tag(path=str(PANEL))
-        page.evaluate(
-            """() => {
-              const profile={id:'one',name:'Wohnung',scope:'household',people:['person.a']};
-              const imported={id:'import_one', name:'Migriert',scope:'area',enabled:false,people:['person.a'],sensors:[],guards:[],guests:[],away_actions:[],home_actions:[],timed_actions:[],absence_delay:180,inactivity_delay:1200,evidence_policy:'all'};
-              document.querySelector('away-control-panel').hass={language:'de',
-                states:{'person.a':{attributes:{friendly_name:'Test Person'}},'automation.occupancy':{attributes:{id:'123',friendly_name:'Area Occupancy Manager'}}},
-                callApi:async(method,path)=>{if(method!=='GET'||path!=='config/automation/config/123')throw Error('wrong endpoint');return {alias:'Migriert',use_blueprint:{path:'owner/area_occupancy_manager.yaml',input:{tracked_entities:['person.a']}}};},
-                callWS:async(msg)=>msg.type==='away_control/import_preview'?{profile:imported,warnings:[{field:'occupancy_helper',reason:'native_replacement'}]}:{profiles:[profile],dry_run:true,revision:0,status:{one:{mode:'home',reason:'occupied'}},activity:[],simulation:{}}};
-            }"""
-        )
-        page.get_by_role("heading", name="Wohnung").wait_for()
-        assert page.get_by_text("v0.1.1-beta").is_visible()
-        assert (
-            page.get_by_role("button", name="Automatisch").get_attribute("aria-pressed")
-            == "true"
-        )
-        assert page.get_by_text("Anwesenheit erkannt").is_visible()
+        page.set_default_timeout(4000)
+        page.evaluate("""() => {
+          window.calls=[];
+          const panel=document.querySelector('away-control-panel');
+          window.panel=panel;
+          let data={profiles:[],dry_run:true,revision:0,status:{},activity:[],simulation:{}};
+          panel.hass={language:'de',areas:{kitchen:{name:'Küche'}},
+            states:Object.fromEntries(Object.entries({'person.a':'Alex','device_tracker.guest':'Besuch','binary_sensor.a':'Bewegung','input_boolean.guest':'Gäste','light.kitchen':'Decke','light.table':'Tisch','group.room':'Küchenlichter'}).map(([id,friendly_name])=>[id,{attributes:{friendly_name}}])),
+            callWS:async(msg)=>{
+              calls.push(structuredClone(msg));
+              if(msg.type==='away_control/targets'){
+               if(!msg.selection.all_lights&&!msg.selection.area_id?.includes('kitchen')&&!msg.selection.entity_id?.includes('group.room'))throw Error('empty');
+               return ['light.kitchen','light.table']
+              }
+              if(msg.type==='away_control/save')data={...data,revision:data.revision+1,profiles:msg.profiles};
+              return structuredClone(data);
+            }};
+        }""")
+
+        def click(name):
+            page.get_by_role("button", name=name, exact=True).click()
+
+        def fit():
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not failures, failures
+
+        page.get_by_role("heading", name="Was möchtest du einrichten?").wait_for()
         page.wait_for_function(
-            "document.querySelector('away-control-panel').shadowRoot.querySelector('img.header-logo')?.naturalWidth === 256"
+            "panel.shadowRoot.querySelector('img.header-logo')?.naturalWidth === 256"
         )
-        assert page.locator(".header-logo").count() == 1
+        assert page.get_by_text("v0.1.2-beta").is_visible()
+        assert not page.get_by_text("Blueprint", exact=False).count()
         if width == 390:
             page.evaluate(
                 "window.menuOpened=false;document.addEventListener('hass-toggle-menu',()=>window.menuOpened=true)"
             )
-            page.get_by_role("button", name="HA-Menü").click()
+            click("HA-Menü")
             assert page.evaluate("window.menuOpened")
-
+        click("Überspringen")
+        assert not page.evaluate("calls.some(x=>x.type==='away_control/save')")
+        click("Assistent")
+        page.get_by_label("Name", exact=True).fill("Wohnung")
+        click("Weiter")
+        page.get_by_label("Personen und Tracker").select_option("person.a")
+        page.get_by_label("Anwesenheitssensoren").select_option("binary_sensor.a")
+        fit()
+        click("Weiter")
+        page.get_by_label("Gäste- oder Schlafmodus").select_option(
+            "input_boolean.guest"
+        )
+        page.get_by_label("Gäste-Tracker").select_option("device_tracker.guest")
+        click("Zurück")
+        assert page.get_by_label("Personen und Tracker").input_value() == "person.a"
+        click("Weiter")
+        click("Weiter")
+        click("Alle Lichter aus")
+        page.get_by_text("Decke, Tisch").wait_for()
+        click("Abbrechen")
+        click("Aktion hinzufügen")
+        page.get_by_label("Bereiche auswählen").select_option("kitchen")
+        page.get_by_label("Einzelne Entitäten oder Gruppen").select_option("group.room")
+        click("Weiter")
+        assert page.get_by_text("Übernimm zuerst", exact=False).is_visible()
+        click("Ziele prüfen")
+        fit()
+        click("Auswahl übernehmen")
+        click("Weiter")
+        page.get_by_label("Bei Rückkehr wiederherstellen", exact=False).check()
+        click("Weiter")
+        assert page.get_by_text("Wohnung · Haushalt").is_visible()
+        fit()
+        if os.environ.get("AWAY_SCREEN"):
+            page.screenshot(path=f"/tmp/review{width}.png", full_page=True)
+        click("Deaktiviert speichern")
+        page.get_by_role("heading", name="Wohnung").wait_for()
+        profile = page.evaluate(
+            "calls.find(x=>x.type==='away_control/save').profiles[0]"
+        )
+        assert profile["enabled"] is False
+        assert profile["guests"] == ["device_tracker.guest"] and profile["guards"] == [
+            "input_boolean.guest"
+        ]
+        assert profile["away_actions"] == [
+            dict(
+                entity_id=["light.kitchen", "light.table"],
+                service="turn_off",
+                conditions=[],
+                restore=True,
+                delay=0,
+            )
+        ]
+        assert page.evaluate(
+            "calls.find(x=>x.type==='away_control/targets'&&x.selection.area_id)?.selection.entity_id[0]==='group.room'"
+        )
+        if os.environ.get("AWAY_SCREEN"):
+            page.screenshot(path=f"/tmp/editor{width}.png", full_page=True)
         for tab in [
-            "Profile",
-            "Anwesenheit",
             "Urlaub",
             "Simulation",
             "Aktivität",
             "Einstellungen",
-            "Import",
             "Übersicht",
+            "Profile",
         ]:
             page.locator("nav").get_by_role("button", name=tab, exact=True).click()
-            assert page.evaluate(
-                "document.documentElement.scrollWidth <= innerWidth"
-            ), (width, tab)
-        page.get_by_role("button", name="Blueprint importieren", exact=True).click()
-        page.get_by_label("Bestehende Automation auswählen").select_option(
-            "automation.occupancy"
-        )
-        page.get_by_role("button", name="Automation laden und prüfen").click()
-        page.get_by_role("heading", name="Migriert").wait_for()
-        assert page.get_by_text("occupancy_helper:", exact=False).is_visible()
-        page.get_by_role("button", name="Als deaktiviertes Profil übernehmen").click()
-        assert page.get_by_role("heading", name="Migriert").is_visible()
-        assert page.get_by_label("Aktiv", exact=True).last.is_checked() is False
-        page.get_by_role("button", name="Import", exact=True).click()
-        page.get_by_label("Automation als YAML").fill(
-            "use_blueprint: {path: area_occupancy_manager.yaml}"
-        )
-        page.get_by_role("button", name="Importvorschau prüfen").click()
-        page.get_by_role("heading", name="Migriert").wait_for()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.locator("nav").get_by_role("button", name="Profile", exact=True).focus()
-        page.keyboard.press("Enter")
-        page.get_by_role("button", name="Profil hinzufügen").click()
-        page.get_by_label("Name", exact=True).last.fill("Test <img>")
-        assert page.get_by_label("Name", exact=True).last.input_value() == "Test <img>"
-        assert not failures, failures
+            fit()
+        click("Manuell")
+        page.get_by_label("Name", exact=True).fill("Test <img>")
+        page.get_by_label("Profil auswählen").select_option(label="Wohnung")
+        assert page.get_by_label("Name", exact=True).input_value() == "Wohnung"
+        page.evaluate("""() => {
+          customElements.define('ha-selector',class extends HTMLElement{set label(x){this.textContent=x}});
+          panel.render();
+        }""")
+        assert page.get_by_text("Anwesenheitssensoren", exact=True).count() == 1
+        page.get_by_text("Bei Abwesenheit · 1", exact=True).click()
+        page.get_by_text("Weitere Aktionen im HA-Editor").first.click()
+        page.evaluate("""() => {
+         const picker=[...panel.shadowRoot.querySelectorAll('ha-selector')].find(x=>x.selector.action);
+         picker.dispatchEvent(new CustomEvent('value-changed',{detail:{value:[{action:'light.turn_off',target:{area_id:['kitchen']}}]}}));
+        }""")
+        click("Aktionen prüfen")
+        click("Aktionen übernehmen")
+        assert page.evaluate("panel.data.profiles[0].away_actions.length===2")
+        assert page.evaluate("panel.data.profiles[0].away_actions[0].restore")
+        fit()
         page.close()
     browser.close()
 print(
-    "Panel standalone desktop/light and mobile/dark navigation, input and keyboard smoke passed."
+    "Wizard skip, setup, fixed targets, native selector events and profile editing passed."
 )
