@@ -358,14 +358,18 @@ class AwayControlPanel extends HTMLElement {
     if (customElements.get("ha-selector")) {
       const picker = this.el("ha-selector", undefined, parent);
       picker.hass = this._hass;
+      picker.narrow = this._narrow ?? matchMedia("(max-width: 600px)").matches;
+      picker.required = false;
       picker.selector = {
         entity: { multiple, filter: domains.map((domain) => ({ domain })) },
       };
       picker.value = value ?? undefined;
       picker.label = title;
-      picker.addEventListener("value-changed", (e) =>
-        update(e.detail.value || (multiple ? [] : null)),
-      );
+      picker.addEventListener("value-changed", (e) => {
+        const next = e.detail.value || (multiple ? [] : null);
+        picker.value = next ?? undefined;
+        update(next);
+      });
       return;
     }
     const available = Object.keys(this._hass.states || {}).filter((id) =>
@@ -394,12 +398,15 @@ class AwayControlPanel extends HTMLElement {
     if (customElements.get("ha-selector")) {
       const picker = this.el("ha-selector", undefined, parent);
       picker.hass = this._hass;
+      picker.narrow = this._narrow ?? matchMedia("(max-width: 600px)").matches;
+      picker.required = false;
       picker.selector = { area: { multiple: true } };
       picker.value = [];
       picker.label = title;
-      picker.addEventListener("value-changed", (e) =>
-        update(e.detail.value || []),
-      );
+      picker.addEventListener("value-changed", (e) => {
+        picker.value = e.detail.value || [];
+        update(picker.value);
+      });
       return;
     }
     this.choices(
@@ -1137,6 +1144,8 @@ class AwayControlPanel extends HTMLElement {
       );
       const picker = this.el("ha-selector", undefined, native);
       picker.hass = this._hass;
+      picker.narrow = this._narrow ?? matchMedia("(max-width: 600px)").matches;
+      picker.required = false;
       picker.selector = { action: {} };
       picker.value = [];
       const result = this.el("div", undefined, native);
@@ -1150,6 +1159,7 @@ class AwayControlPanel extends HTMLElement {
         serial = 0;
       picker.addEventListener("value-changed", (e) => {
         sequence = e.detail.value || [];
+        picker.value = sequence;
         native.toggleAttribute("data-unapplied", Boolean(sequence.length));
         serial++;
         result.replaceChildren();

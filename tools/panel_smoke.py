@@ -149,11 +149,27 @@ with sync_playwright() as p:
          const picker=[...panel.shadowRoot.querySelectorAll('ha-selector')].find(x=>x.selector.action);
          picker.dispatchEvent(new CustomEvent('value-changed',{detail:{value:[{action:'light.turn_off',target:{area_id:['kitchen']}}]}}));
         }""")
+        assert page.evaluate("""() => {
+          const picker=[...panel.shadowRoot.querySelectorAll('ha-selector')].find(x=>x.selector.action);
+          return picker.value[0].target.area_id[0]==='kitchen'&&picker.narrow===(innerWidth<=600);
+        }""")
         click("Aktionen prüfen")
         click("Aktionen übernehmen")
         assert page.evaluate("panel.data.profiles[0].away_actions.length===2")
         assert page.evaluate("panel.data.profiles[0].away_actions[0].restore")
         fit()
+        click("Aktion hinzufügen")
+        assert page.evaluate("""() => {
+         const pickers=[...panel.shadowRoot.querySelectorAll('.form ha-selector')];
+         const area=pickers.find(x=>x.selector.area);
+         const entities=pickers.find(x=>x.selector.entity);
+         area.dispatchEvent(new CustomEvent('value-changed',{detail:{value:['kitchen']}}));
+         entities.dispatchEvent(new CustomEvent('value-changed',{detail:{value:['group.room']}}));
+         return area.value[0]==='kitchen'&&entities.value[0]==='group.room'
+        }""")
+        click("Ziele prüfen")
+        click("Auswahl übernehmen")
+        assert page.evaluate("panel.data.profiles[0].away_actions.length===3")
         page.close()
     browser.close()
 print(
